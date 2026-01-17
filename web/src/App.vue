@@ -1323,14 +1323,7 @@ import {
   shownReleases,
 } from '@/lib/whatsNew';
 import delay from '@/lib/delay';
-
-const prefersDarkMode = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-  ? window.matchMedia('(prefers-color-scheme: dark)')
-  : {
-    matches: false,
-    addEventListener() {},
-    removeEventListener() {},
-  };
+import darkModeMixin from '@/lib/darkMode';
 
 const PROJECT_COLORS = ['red', 'blue', 'orange', 'green'];
 
@@ -1407,6 +1400,7 @@ function getSystemLang() {
 
 export default {
   name: 'App',
+  mixins: [darkModeMixin],
   components: {
     SubscriptionForm,
     TaskLogDialog,
@@ -1523,20 +1517,6 @@ export default {
       // An offer put off on the page the user arrived at (a task opened by a link) is made on
       // the next page.
       this.offerWhatsNew();
-    },
-
-    darkMode(val) {
-      this.$vuetify.theme.change(val ? 'dark' : 'light');
-      // Native scrollbars (and other browser-drawn chrome) follow the theme;
-      // otherwise a light scrollbar track shows up on dark pages.
-      document.documentElement.style.colorScheme = val ? 'dark' : 'light';
-      if (val && !prefersDarkMode.matches) {
-        localStorage.setItem('darkMode', '1');
-      } else if (!val && prefersDarkMode.matches) {
-        localStorage.setItem('darkMode', '0');
-      } else {
-        localStorage.removeItem('darkMode');
-      }
     },
 
     // The browser upper-cases labels by the language of the document (Turkish needs the dotted
@@ -1760,19 +1740,7 @@ export default {
   },
 
   async created() {
-    const isDarkMode = localStorage.getItem('darkMode');
-    if (isDarkMode !== null) {
-      this.darkMode = isDarkMode === '1';
-    } else {
-      this.darkModeListener = (e) => {
-        this.darkMode = e.matches;
-      };
-      prefersDarkMode.addEventListener('change', this.darkModeListener);
-
-      if (prefersDarkMode.matches) {
-        this.darkMode = true;
-      }
-    }
+    this.initDarkMode();
 
     try {
       await this.loadData();
@@ -1939,9 +1907,6 @@ export default {
 
   beforeUnmount() {
     document.removeEventListener('click', this.onDocumentClick, true);
-    if (this.darkModeListener) {
-      prefersDarkMode.removeEventListener('change', this.darkModeListener);
-    }
   },
 
   methods: {
